@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Code Interpreter — Multi-Agent Q&amp;A</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #0a0c12; --surface: #11141e; --card: #181c2a;
+      --border: rgba(255,255,255,0.07); --border-focus: rgba(99,102,241,0.5);
+      --accent: #6366f1; --accent-2: #818cf8; --accent-glow: rgba(99,102,241,0.14);
+      --text: #eef0f8; --text-2: #8b95b0; --text-3: #40495c;
+      --python: #3b82f6; --python-glow: rgba(59,130,246,0.12);
+      --csv: #10b981;   --csv-glow:    rgba(16,185,129,0.12);
+      --radius: 12px; --radius-lg: 20px; --shadow: 0 8px 40px rgba(0,0,0,0.5);
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+    body::before {
+      content: ''; position: fixed; inset: 0; pointer-events: none;
+      background: radial-gradient(ellipse at 80% 60%, rgba(99,102,241,0.06) 0%, transparent 55%),
+                  radial-gradient(ellipse at 20% 10%, rgba(16,185,129,0.04) 0%, transparent 50%);
+    }
+    .hero { text-align: center; padding: 64px 24px 40px; }
+    .badge {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 4px 14px; border-radius: 20px; margin-bottom: 22px;
+      background: var(--accent-glow); border: 1px solid rgba(99,102,241,0.3);
+      font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent-2);
+    }
+    .hero h1 {
+      font-size: clamp(1.9rem, 4.5vw, 2.8rem); font-weight: 700; letter-spacing: -0.03em;
+      background: linear-gradient(135deg, var(--text) 30%, var(--accent-2) 100%);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+      margin-bottom: 10px;
+    }
+    .hero p { color: var(--text-2); font-size: 1rem; }
+    .container { max-width: 760px; margin: 0 auto; padding: 0 24px 80px; position: relative; z-index: 1; }
+
+    /* Examples */
+    .examples { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 28px; }
+    .example-chip {
+      background: var(--card); border: 1px solid var(--border); border-radius: 8px;
+      padding: 7px 14px; font-size: 0.82rem; color: var(--text-2); cursor: pointer;
+      transition: border-color 0.2s, color 0.2s;
+    }
+    .example-chip:hover { border-color: rgba(99,102,241,0.4); color: var(--text); }
+
+    /* Search */
+    .search-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius-lg); padding: 28px; box-shadow: var(--shadow); margin-bottom: 28px;
+    }
+    .input-row { display: flex; gap: 10px; }
+    .input-row input {
+      flex: 1; background: var(--card); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 13px 16px;
+      font-size: 1rem; font-family: inherit; color: var(--text); outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    .input-row input::placeholder { color: var(--text-3); }
+    .input-row input:focus { border-color: var(--border-focus); box-shadow: 0 0 0 3px var(--accent-glow); }
+    .btn {
+      background: var(--accent); color: #fff; border: none; border-radius: var(--radius);
+      padding: 13px 24px; font-size: 0.93rem; font-weight: 600; font-family: inherit;
+      cursor: pointer; white-space: nowrap; transition: background 0.2s, box-shadow 0.2s, transform 0.1s;
+    }
+    .btn:hover { background: #5254cc; box-shadow: 0 0 22px var(--accent-glow); }
+    .btn:active { transform: scale(0.97); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    /* Loader */
+    #loader { display: none; text-align: center; padding: 48px 0; }
+    .loader-ring {
+      width: 44px; height: 44px; border: 3px solid var(--border); border-top-color: var(--accent);
+      border-radius: 50%; animation: spin 0.75s linear infinite; margin: 0 auto 14px;
+    }
+    #loader p { color: var(--text-2); font-size: 0.92rem; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Result */
+    #result { display: none; animation: fadeUp 0.45s ease; }
+    @keyframes fadeUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+
+    .agent-row { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+    .agent-row span { font-size: 12px; color: var(--text-3); font-weight: 500; }
+    .agent-badge {
+      display: inline-flex; align-items: center; gap: 7px;
+      padding: 5px 14px; border-radius: 8px; font-size: 0.82rem; font-weight: 600;
+    }
+    .agent-badge.python { background: var(--python-glow); border: 1px solid rgba(59,130,246,0.3); color: #60a5fa; }
+    .agent-badge.csv    { background: var(--csv-glow);    border: 1px solid rgba(16,185,129,0.3); color: #34d399; }
+    .agent-badge.unknown { background: var(--accent-glow); border: 1px solid rgba(99,102,241,0.3); color: var(--accent-2); }
+
+    .answer-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius-lg); overflow: hidden; box-shadow: var(--shadow);
+    }
+    .answer-header {
+      padding: 16px 24px; border-bottom: 1px solid var(--border);
+      background: linear-gradient(135deg, #151825 0%, #121520 100%);
+      font-size: 11px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-3);
+    }
+    .answer-body {
+      padding: 28px; line-height: 1.8; color: var(--text-2);
+      font-size: 0.97rem; white-space: pre-wrap;
+    }
+
+    .error-box {
+      background: rgba(239,68,68,0.08); border: 1px solid rgba(239,68,68,0.25);
+      border-radius: var(--radius); padding: 13px 16px; color: #f87171; font-size: 0.88rem;
+      margin-top: 14px; display: none;
+    }
+  </style>
+</head>
+<body>
+
+<div class="hero">
+  <div class="badge">🤖 Grand Agent · Python REPL · CSV Analysis</div>
+  <h1>Code Interpreter</h1>
+  <p>Ask in plain English — the orchestrator picks the right specialist agent and runs the code for you</p>
+</div>
+
+<div class="container">
+  <div class="examples">
+    <div class="example-chip" onclick="setQ(this)">Which season has the most episodes?</div>
+    <div class="example-chip" onclick="setQ(this)">What is the average episodes per season?</div>
+    <div class="example-chip" onclick="setQ(this)">Generate a bar chart of episodes per season</div>
+    <div class="example-chip" onclick="setQ(this)">What is 17 to the power of 4?</div>
+  </div>
+
+  <div class="search-card">
+    <div class="input-row">
+      <input type="text" id="question" placeholder="Ask anything — data analysis, computation, code…" autocomplete="off" />
+      <button class="btn" id="ask-btn">Run</button>
+    </div>
+    <div class="error-box" id="error-box"></div>
+  </div>
+
+  <div id="loader"><div class="loader-ring"></div><p>Routing to the right agent and running the code…</p></div>
+
+  <div id="result">
+    <div class="agent-row">
+      <span>Handled by</span>
+      <span class="agent-badge" id="agent-badge"></span>
+    </div>
+    <div class="answer-card">
+      <div class="answer-header">Answer</div>
+      <div class="answer-body" id="answer-body"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+  function setQ(el) {
+    document.getElementById('question').value = el.textContent;
+  }
+
+  document.getElementById('ask-btn').addEventListener('click', ask);
+  document.getElementById('question').addEventListener('keydown', e => { if (e.key === 'Enter') ask(); });
+
+  async function ask() {
+    const q = document.getElementById('question').value.trim();
+    if (!q) return;
+
+    const btn = document.getElementById('ask-btn');
+    btn.disabled = true;
+    document.getElementById('result').style.display = 'none';
+    document.getElementById('error-box').style.display = 'none';
+    document.getElementById('loader').style.display = 'block';
+
+    try {
+      const res = await fetch('/ask', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ question: q })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Request failed');
+
+      const badge = document.getElementById('agent-badge');
+      if (data.agent_used === 'csv') {
+        badge.className = 'agent-badge csv';
+        badge.textContent = '🗂️ CSV Agent';
+      } else if (data.agent_used === 'python') {
+        badge.className = 'agent-badge python';
+        badge.textContent = '🐍 Python Agent';
+      } else {
+        badge.className = 'agent-badge unknown';
+        badge.textContent = '🤖 Grand Agent';
+      }
+
+      document.getElementById('answer-body').textContent = data.answer;
+      document.getElementById('loader').style.display = 'none';
+      document.getElementById('result').style.display = 'block';
+    } catch (err) {
+      document.getElementById('loader').style.display = 'none';
+      document.getElementById('error-box').textContent = err.message;
+      document.getElementById('error-box').style.display = 'block';
+    } finally {
+      btn.disabled = false;
+    }
+  }
+</script>
+</body>
+</html>

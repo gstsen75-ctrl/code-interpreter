@@ -39,6 +39,8 @@ flowchart TD
 
 | Component | Technology |
 |---|---|
+| Web framework | Flask |
+| Frontend | Custom HTML/CSS/JS with agent badge + example queries |
 | Orchestrator | LangChain ReAct `grand_agent` (GPT-4 Turbo) |
 | Python sub-agent | `create_react_agent` + `PythonREPLTool` (GPT-4 Turbo) |
 | CSV sub-agent | `create_csv_agent` + pandas (GPT-4 Turbo) |
@@ -51,8 +53,11 @@ flowchart TD
 
 ```
 code-interpreter/
-├── main.py            # All agent definitions + grand agent orchestration
-└── episode_info.csv   # Dataset: TV show episode metadata
+├── app.py             # Flask web server (port 5002)
+├── main.py            # CLI entry point — agent definitions + orchestration
+├── episode_info.csv   # Dataset: TV show episode metadata
+└── templates/
+    └── index.html     # Web UI with example queries and agent badge
 ```
 
 ---
@@ -89,10 +94,17 @@ Create a `.env` file:
 OPENAI_API_KEY=your_openai_key
 ```
 
-Run:
+To run via CLI:
 ```bash
 python main.py
 ```
+
+To run the web app:
+```bash
+python app.py
+```
+
+Then open `http://localhost:5002` — the UI shows which agent handled the query (CSV or Python) alongside the answer.
 
 ---
 
